@@ -80,10 +80,13 @@ check: $(PROGRAM)
 	./$(PROGRAM) -ft $(TESTFILE) >>$(BUILD_DIR)/entest.bak
 	./$(PROGRAM) -bt $(TESTFILE) >>$(BUILD_DIR)/entest.bak
 	./$(PROGRAM) -bct $(TESTFILE) >>$(BUILD_DIR)/entest.bak
-	@diff src/entest.mas $(BUILD_DIR)/entest.bak ; if test $$? -ne 0  ; then \
-		echo '** ent:  Regression test failed. **' ; else \
-		echo "All tests passed." ; fi
-	@rm $(BUILD_DIR)/entest.bak
+	@status=0; diff src/entest.mas $(BUILD_DIR)/entest.bak || status=$$?; \
+		rm -f $(BUILD_DIR)/entest.bak || exit $$?; \
+		if [ "$$status" -ne 0 ]; then \
+			echo '** ent: Regression test failed. **' >&2; \
+			exit "$$status"; \
+		fi; \
+		echo 'All tests passed.'
 
 lint:
 	lint src/*.c
