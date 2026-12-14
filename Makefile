@@ -4,13 +4,17 @@
 VERSION = 1.4
 
 CC = gcc
-#CFLAGS = -g -Wall
-CFLAGS = -O3 -Wall -DVERSION=\"$(VERSION)\"
+CFLAGS = -O3 -std=c99 -Wall -Wextra -Wpedantic
+CPPFLAGS += -D_XOPEN_SOURCE=700 -DVERSION=\"$(VERSION)\"
 
 BUILD_DIR = build
 PROGRAM = $(BUILD_DIR)/ent
 OBJECT_NAMES = ent.o iso8859.o randtest.o chisq.o
 OBJECTS = $(addprefix $(BUILD_DIR)/,$(OBJECT_NAMES))
+SOURCES = $(addprefix src/,$(OBJECT_NAMES:.o=.c))
+
+CLANG_TIDY ?= clang-tidy
+CPPCHECK ?= cppcheck
 
 .PHONY: ent
 ent: $(PROGRAM)
@@ -48,7 +52,7 @@ zip:
 
 TESTFILE = src/figures/entitle.png
 
-.PHONY: dist zip check verify-checksum lint clean help
+.PHONY: dist zip check verify-checksum lint lint-clang-tidy lint-cppcheck clean help
 
 help:
 	@printf '%s\n' \
@@ -56,7 +60,9 @@ help:
 		'make ent             Build build/ent' \
 		'make check           Run the regression tests' \
 		'make verify-checksum Compare build/ent with the baseline SHA-256' \
-		'make lint            Run lint on the C sources' \
+		'make lint            Run clang-tidy and cppcheck' \
+		'make lint-clang-tidy Run Clang static analysis and bug-prone checks' \
+		'make lint-cppcheck   Run cppcheck on the C sources' \
 		'make dist            Create the source tar.gz archive' \
 		'make zip             Create the random.zip source archive' \
 		'make clean           Remove generated files and the empty build directory' \
@@ -89,7 +95,15 @@ check: $(PROGRAM)
 		echo 'All tests passed.'
 
 lint:
-	lint src/*.c
+	$(MAKE) -k lint-clang-tidy lint-cppcheck
+
+lint-clang-tidy:
+	$(CLANG_TIDY) --quiet --checks='-*,clang-analyzer-*,bugprone-assignment-in-if-condition,bugprone-macro-parentheses,bugprone-sizeof-expression' --warnings-as-errors='*' \
+		$(SOURCES) -- $(CFLAGS) $(CPPFLAGS)
+
+lint-cppcheck:
+	$(CPPCHECK) --std=c99 --enable=warning,performance,portability --error-exitcode=1 \
+		$(CPPFLAGS) $(SOURCES)
 
 clean:
 	rm -f $(OBJECTS) $(PROGRAM) $(BUILD_DIR)/entest.bak \
